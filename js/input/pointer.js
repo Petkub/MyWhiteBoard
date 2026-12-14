@@ -400,8 +400,10 @@ function onMove(e) {
   ink.straight = false;
   ink.stroke.straight = false;
 
-  // freehand: stabilize via EMA, decimate tiny moves
-  const a = curTool().stabilize || 0;
+  // freehand: stabilize via EMA, decimate tiny moves. The 'ink' pen (QuickInk
+  // feel) takes raw points: no EMA lag, so no predicted tip either.
+  const rawInk = state.tool === 'pen' && curTool().style === 'ink';
+  const a = rawInk ? 0 : curTool().stabilize || 0;
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const ev of events) {
     const ls = localXY(ev);
@@ -414,7 +416,7 @@ function onMove(e) {
     if (dx * dx + dy * dy < 0.25 / (camera.scale * camera.scale)) continue;
     ink.stroke.points.push({ x: f.x, y: f.y, t: ev.timeStamp, p: ev.pressure || 0 });
   }
-  drawLive(predictedLiveStroke(ink.stroke));
+  drawLive(rawInk ? ink.stroke : predictedLiveStroke(ink.stroke));
 }
 
 // Stabilizing (the EMA above) inherently trails the real cursor by

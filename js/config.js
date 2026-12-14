@@ -6,6 +6,13 @@ export const MIN_SCALE = 0.2;
 export const MAX_SCALE = 6;
 export const AUTOSAVE_MS = 1000;    // debounce after last stroke
 export const FLICK_FLIP_PX = 80;    // horizontal swipe distance to flip page
+// Desktop-app build: app/serve.py tags index.html with <html data-app="local">.
+// The local app ships notebooks only — the quiz subsystem (quizzes, solo play,
+// live host/join) is hidden and its routes bounce to the library.
+// The web deployment never gets the tag, so it keeps quizzes.
+export const LOCAL_APP = typeof document !== 'undefined'
+  && document.documentElement.dataset.app === 'local';
+
 export const DB_NAME = 'mywhiteboard';
 export const DB_VERSION = 5; // v5: + imgfolders store (image-collection folders)
 
@@ -21,7 +28,9 @@ export const PAPER_COLORS = ['#ffffff', '#fdf6e3', '#fff9c4', '#e8f5e9', '#e3f2f
 export const TOOL_DEFAULTS = {
   pen: {
     color: '#111111', size: 3, min: 0.5, max: 12, step: 0.5,
-    stabilize: 0.65, sharpness: 0.28, style: 'fountain', taper: 0.7,
+    // style 'ink' = QuickInk feel (raw points, pressure-only width, no stabilizer
+    // or prediction); 'fountain' = broad-nib model; 'ballpoint' = uniform width
+    stabilize: 0.65, sharpness: 0.28, style: 'ink', taper: 0.7,
     scratch: true, // scribble over ink with the pen -> erases it (GoodNotes-style)
   },
   highlighter: {

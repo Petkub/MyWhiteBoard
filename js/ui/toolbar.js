@@ -344,6 +344,7 @@ export function buildToolbar(mount) {
     <div class="tb-sub" hidden>
       <span class="tb-sub-label"></span>
       <div class="tb-group tb-penstyle">
+        <button data-style="ink" class="tb-chip" title="QuickInk feel — ink lands exactly under the pen, pressure sets the width">ink</button>
         <button data-style="fountain" class="tb-chip">fountain</button>
         <button data-style="ballpoint" class="tb-chip">ballpoint</button>
         <button class="tb-chip tb-scratch" title="Scribble over ink to erase it">scratch</button>
@@ -774,6 +775,8 @@ function syncPenStyle() {
   refs.penstyle.querySelectorAll('[data-style]').forEach((b) =>
     b.classList.toggle('active', b.dataset.style === st));
   refs.scratch.classList.toggle('active', state.tools.pen.scratch !== false);
+  // the 'ink' pen has no stabilizer, so its smooth slider would do nothing
+  if (state.tool === 'pen') refs.smoothBox.style.display = st === 'ink' ? 'none' : '';
 }
 
 function syncShapes() {

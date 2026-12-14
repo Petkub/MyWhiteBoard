@@ -22,7 +22,8 @@ export function setPaintScale(k, live = false) { paintScale = Math.max(0.1, k ||
 export function drawStroke(ctx, s, nodeMap = null) {
   switch (s.tool) {
     case 'pen':
-      if (s.style === 'fountain') drawFountain(ctx, s);
+      if (s.style === 'ink') drawInk(ctx, s);
+      else if (s.style === 'fountain') drawFountain(ctx, s);
       else strokeLine(ctx, buildPolyline(s, paintScale), s.color, s.size, 1, 'source-over');
       break;
     case 'highlighter':
@@ -146,6 +147,98 @@ function drawText(ctx, s) {
     }
   }
   ctx.textBaseline = 'alphabetic';
+}
+
+// 'ink' pen — same model as QuickInk (~/.local/share/quickink, render_stroke):
+// the raw points ARE the stroke (no resampling; only dequantize() below undoes
+// Chromium's whole-pixel rounding), joined by quadratic curves through segment
+// midpoints, and only pen pressure changes
+// the width. Live and committed geometry are identical, so nothing shifts when
+// the pen lifts.
+const inkWidth = (size, p) => size * (0.25 + 1.5 * Math.min(1, Math.max(0.05, p)));
+// A pen reports pressure 0 on its lift-off samples (pointermove + pointerup);
+// read literally that would be a fat dot at every stroke end, so a 0 borrows
+// its neighbour's pressure. A stroke with no pressure at all (mouse, or an
+// input that never reports it) draws at the base size, like QuickInk's 0.5.
+function inkPressures(pts) {
+  const ps = pts.map((q) => q.p || 0);
+  let last = ps.find((p) => p > 0);
+  if (last === undefined) return ps.fill(0.5);
+  for (let i = 0; i < ps.length; i++) {
+    if (ps[i] > 0) last = ps[i];
+    else ps[i] = last;
+  }
+  return ps;
+}
+// Electron/Chromium on X11 delivers pen positions rounded to WHOLE screen px,
+// while QuickInk (GTK/XI2) gets the tablet's sub-pixel position. At the
+// user's usual 2-4x zoom that 1-px grid shows up as a staircase wobble in
+// small handwriting — the main reason ink here looked shakier than QuickInk.
+// Undo it with a light Gaussian over arc length (sigma = 1.5 grid steps).
+// The grid step is measured from the stroke itself (smallest nonzero x/y
+// step = 1 screen px at the zoom it was written), so: sub-pixel input gets
+// ~no smoothing, the shape doesn't change with view zoom, and old strokes
+// improve too. Endpoints stay exactly put, so the live tip never lags the pen.
+function dequantize(pts) {
+  const n = pts.length;
+  if (n < 3) return pts;
+  let q = Infinity;
+  for (let i = 1; i < n; i++) {
+    const dx = Math.abs(pts[i].x - pts[i - 1].x), dy = Math.abs(pts[i].y - pts[i - 1].y);
+    if (dx > 1e-6 && dx < q) q = dx;
+    if (dy > 1e-6 && dy < q) q = dy;
+  }
+  if (!Number.isFinite(q)) return pts;
+  const sigma = 1.5 * q, reach = 3 * sigma, k = -1 / (2 * sigma * sigma);
+  const L = new Array(n);
+  L[0] = 0;
+  for (let i = 1; i < n; i++) L[i] = L[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  const out = new Array(n);
+  out[0] = pts[0];
+  out[n - 1] = pts[n - 1];
+  for (let i = 1; i < n - 1; i++) {
+    let sx = 0, sy = 0, sw = 0;
+    for (let j = i; j >= 0 && L[i] - L[j] <= reach; j--) {
+      const w = Math.exp((L[i] - L[j]) ** 2 * k);
+      sx += pts[j].x * w; sy += pts[j].y * w; sw += w;
+    }
+    for (let j = i + 1; j < n && L[j] - L[i] <= reach; j++) {
+      const w = Math.exp((L[j] - L[i]) ** 2 * k);
+      sx += pts[j].x * w; sy += pts[j].y * w; sw += w;
+    }
+    out[i] = { x: sx / sw, y: sy / sw };
+  }
+  return out;
+}
+function drawInk(ctx, s) {
+  if (!s.points.length) return;
+  const ps = inkPressures(s.points);
+  const pts = dequantize(s.points);
+  ctx.fillStyle = s.color;
+  ctx.strokeStyle = s.color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (pts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(pts[0].x, pts[0].y, inkWidth(s.size, ps[0]) / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  const n = pts.length;
+  const mid = (i) => ({ x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 });
+  // each piece gets its own width so pressure shows; round caps blend the joins
+  // pieces: pts[0]→mid0 (line), mid(i-1)→mid(i) curving through pts[i], mid(n-2)→pts[n-1] (line)
+  let start = pts[0];
+  for (let i = 0; i < n; i++) {
+    const end = i === n - 1 ? pts[n - 1] : mid(i);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    if (i === 0 || i === n - 1) ctx.lineTo(end.x, end.y);
+    else ctx.quadraticCurveTo(pts[i].x, pts[i].y, end.x, end.y);
+    ctx.lineWidth = inkWidth(s.size, ps[i]);
+    ctx.stroke();
+    start = end;
+  }
 }
 
 // Variable-width fountain: each segment is a round-capped capsule; overlapping

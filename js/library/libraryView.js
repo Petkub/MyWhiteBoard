@@ -6,7 +6,7 @@ import {
   renameNotebook, removeNotebook, duplicateNotebook, moveNotebook,
   setNotebookTags, loadNotebookRecord, search,
 } from './library.js';
-import { PAGE_W } from '../config.js';
+import { PAGE_W, LOCAL_APP } from '../config.js';
 import { renderFileToPages } from '../import/pageImport.js';
 import { renderPageToCanvas } from '../render/exporter.js';
 import { exportPagePNG } from '../export/png.js';
@@ -100,6 +100,7 @@ export function initLibrary(rootEl) {
   mount.querySelector('.lib-cloud').addEventListener('click', () => openCloudPanel({ onChange: refreshLibrary }));
   mount.querySelector('.lib-quizzes').addEventListener('click', () => goQuizzes());
   mount.querySelector('.lib-joinlive').addEventListener('click', () => goJoin());
+  if (LOCAL_APP) mount.querySelectorAll('.lib-quizzes, .lib-joinlive').forEach((b) => b.remove());
   const themeBtn = mount.querySelector('.lib-theme');
   const syncTheme = () => { themeBtn.textContent = themeLabel().split(' ')[0]; themeBtn.title = themeLabel(); };
   syncTheme();

@@ -26,6 +26,8 @@ import { initLibrary, refreshLibrary } from './library/libraryView.js';
 import { loadNotebookRecord } from './library/library.js';
 import { currentRoute, onRouteChange, goLibrary, goEditor, goQuizzes } from './router.js';
 import { applyTheme } from './ui/theme.js';
+import { LOCAL_APP } from './config.js';
+import { initDesktop } from './desktop/bridge.js';
 import { initTabs, openTab, removeTab, getTabs } from './ui/tabs.js';
 import { initZoomHud, syncZoomHud } from './ui/zoomHud.js';
 import { initAutoSync, scheduleCloudPush, maybePullNewer } from './cloud/autoSync.js';
@@ -110,9 +112,10 @@ async function boot() {
 
   bindKeys();
   window.addEventListener('beforeunload', () => { flushSave(); flushQuiz(); });
+  await initDesktop(); // desktop app only: file mirror restore, open-file, menu (no-op on web)
   onRouteChange(route);
   await route();
-  resumeHostIfAny(); // host tab reloaded mid-game -> rejoin room + resync
+  if (!LOCAL_APP) resumeHostIfAny(); // host tab reloaded mid-game -> rejoin room + resync
 
   // canvas text uses Excalifont (Latin) + Itim (Thai); repaint once decoded
   if (document.fonts && document.fonts.load) {
@@ -138,6 +141,8 @@ function show(view) {
 
 async function route() {
   const r = currentRoute();
+  // local desktop app has no quiz feature: quiz/join hashes fall back to the library
+  if (LOCAL_APP && (r.view === 'quizzes' || r.view === 'quiz' || r.view === 'join')) { goLibrary(); return; }
   if (r.view !== 'join') closePlayer(); // back-button out of #join closes the overlay
   if (r.view === 'editor' && r.id) {
     let nb = await loadNotebookRecord(r.id);

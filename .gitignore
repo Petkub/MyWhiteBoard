@@ -1,3 +1,6 @@
 .vercel/
 .DS_Store
 .claude/
+desktop/node_modules/
+desktop/vendor/
+native/__pycache__/

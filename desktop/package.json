@@ -1,0 +1,15 @@
+{
+  "name": "mywhiteboard",
+  "productName": "MyWhiteBoard",
+  "version": "1.0.0",
+  "description": "MyWhiteBoard desktop app (notebooks only, offline)",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "vendor": "node vendor.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.2.3"
+  }
+}

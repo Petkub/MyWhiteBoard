@@ -6,6 +6,11 @@ import { DB_NAME, DB_VERSION } from '../config.js';
 
 let dbp = null;
 
+// Optional write observer — the desktop app (js/desktop/bridge.js) mirrors
+// notebooks to real files through it. null on the web: zero overhead.
+let mirror = null;
+export const setMirror = (m) => { mirror = m; };
+
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
@@ -57,13 +62,18 @@ function run(store, mode, fn) {
 
 // ---- notebooks ----
 export const getNotebook = (id) => run('notebooks', 'readonly', (os) => os.get(id));
-export const putNotebook = (nb) => run('notebooks', 'readwrite', (os) => os.put(nb));
-export const deleteNotebook = (id) => run('notebooks', 'readwrite', (os) => os.delete(id));
+export const putNotebook = (nb) => run('notebooks', 'readwrite', (os) => os.put(nb))
+  .then((r) => { mirror?.notebookSaved(nb); return r; });
+export const deleteNotebook = (id) => run('notebooks', 'readwrite', (os) => os.delete(id))
+  .then((r) => { mirror?.notebookDeleted(id); return r; });
 export const allNotebooks = () => run('notebooks', 'readonly', (os) => os.getAll());
+export const allNotebookIds = () => run('notebooks', 'readonly', (os) => os.getAllKeys());
 
 // ---- folders ----
-export const putFolder = (f) => run('folders', 'readwrite', (os) => os.put(f));
-export const deleteFolder = (id) => run('folders', 'readwrite', (os) => os.delete(id));
+export const putFolder = (f) => run('folders', 'readwrite', (os) => os.put(f))
+  .then((r) => { mirror?.foldersChanged(); return r; });
+export const deleteFolder = (id) => run('folders', 'readwrite', (os) => os.delete(id))
+  .then((r) => { mirror?.foldersChanged(); return r; });
 export const allFolders = () => run('folders', 'readonly', (os) => os.getAll());
 
 // ---- images (user-curated collection) ----

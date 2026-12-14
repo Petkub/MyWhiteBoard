@@ -60,6 +60,17 @@ export const state = {
   onToolChange: () => {}, // -> clear any tool-specific overlay (e.g. text hover ring)
 };
 
+// One-time move to the 'ink' pen (QuickInk feel, 2026-11-28): saved prefs from
+// before still say 'fountain', which would mask the new default. After this
+// runs once, the user's chip choice sticks as usual.
+try {
+  if (!localStorage.getItem('wb-pen-ink')) {
+    state.tools.pen.style = 'ink';
+    localStorage.setItem('wb-pen-ink', '1');
+    saveToolPrefs();
+  }
+} catch { /* storage blocked — default still applies to fresh prefs */ }
+
 // ---------------------------------------------------------------- spread view
 // Two-page "book" mode: pages are shown in fixed pairs (even index on the
 // left, odd on the right). The active page keeps page-local coordinates;

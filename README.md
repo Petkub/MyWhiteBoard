@@ -13,6 +13,30 @@ python3 -m http.server 8000
 ```
 Any static server works (no bundler, no deps).
 
+### Desktop app (Linux, standalone — no browser needed)
+
+```bash
+desktop/install.sh              # build + install (first run downloads Electron + CDN libs once)
+desktop/install.sh --vendor     # also re-snapshot CDN libs after bumping a version in js/
+desktop/install.sh --uninstall  # remove the app (notebooks are kept)
+cd desktop && npm start         # dev: run straight from this repo
+```
+
+A self-contained Electron app installed to `~/.local/opt/mywhiteboard` (own window,
+icon and process; the repo can move afterwards — re-run `install.sh` to update).
+- **Notebooks only** — the quiz feature is hidden (the web version keeps it).
+- **Notebooks are real files** — every notebook is mirrored to
+  `~/Documents/MyWhiteBoard/<title>.whiteboard`; deleted ones go to `.trash/`.
+  Missing notebooks are restored from these files on start (reinstall, new PC,
+  or a `.whiteboard` file you copy in).
+- **Fully offline** — PDF import/export, math preview, fonts are bundled.
+- **Open from the desktop** — double-click a `.whiteboard` file, "Open with
+  MyWhiteBoard" on a PDF/image, drag files onto the window, or File ▸ Open.
+- **App menu** (press Alt): New `Ctrl+N` · Open `Ctrl+O` · Import into notebook
+  `Ctrl+I` · Save now `Ctrl+S` · Export PNG `Ctrl+Shift+P` / PDF `Ctrl+Shift+E` ·
+  Library `Ctrl+Shift+L` · Dark theme `Ctrl+Shift+D` · Fullscreen `F11`.
+  Exports use a native save dialog; the window remembers its size and position.
+
 ## Phase 1 (this scaffold)
 
 - **Canvas:** one notebook, pages of fixed A4 width (794px) + infinite vertical height.
